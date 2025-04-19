@@ -13,7 +13,7 @@
 
 
 // 从文件中读取数据，初始化机器、工件、订单
-void Init(std::vector<Machine> &machines, std::vector<Job> &jobs, std::vector<Order> &orders);
+void Init(std::vector<Machine> &machines, std::vector<Job> &jobs, std::vector<Order> &orders, std::string file_path);
 
 // 将订单转换为待加工的工件列表
 void OrderToJobList(const std::vector<Order> &orders, std::vector<std::string> &jobList);
@@ -34,7 +34,7 @@ std::vector<std::vector<int>> ScheduleItemsToGraph(Schedule &schedule, std::vect
 int CalculateTotalTime(Schedule &schedule);
 
 // 设置停止标志，当搜索时间超过指定时间或搜索次数超过指定次数时，停止搜索
-bool CheckStopFlag(const int &search_time, const int &count, int repeat_count);
+bool CheckStopFlag(const int &search_time, const int &count, int repeat_count, int max_repeat_count);
 
 // std::vector<std::vector<std::string>> ScheduleToProcessList(const Schedule &schedule);
 #endif //DATAPROC_H

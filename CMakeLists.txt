@@ -1,4 +1,5 @@
 cmake_minimum_required(VERSION 3.30)
+set(CMAKE_EXE_LINKER_FLAGS "-static-libgcc -static-libstdc++")
 project(production_scheduling)
 
 set(CMAKE_CXX_STANDARD 20)
@@ -17,4 +18,6 @@ add_executable(production_scheduling main.cpp
         GreedySearch.cpp
         GreedySearch.h
         RandomSearch.cpp
-        RandomSearch.h)
+        RandomSearch.h
+        TabuSearch.cpp
+        TabuSearch.h)

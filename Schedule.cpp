@@ -4,6 +4,7 @@
 
 #include "Schedule.h"
 #include <iostream>
+#include <queue>
 
 
 Schedule::Schedule() {
@@ -63,4 +64,71 @@ void Schedule::ToMapCode() const {
         }
         std::cout << schedule_process[process_count-1].job_id<<"_"<<schedule_process[process_count-1].process_id << " --> end0"  << std::endl;
     }
+}
+
+std::vector<std::string> Schedule::GetKeyProcess() const {
+    std::vector<std::string> key_process;
+    const std::vector<std::vector<int>> graph = this->get_graph();
+    std::vector<std::string> processList = this->get_processList();
+    std::vector<Schedule_item> schedule_items = this->get_schedule_items();
+
+    // 获取关键路径
+    const int processCount = graph.size();
+    std::vector<int> inDegree(processCount, 0);  // 记录每个节点的入度
+    for (int i = 0; i<processCount; i++) {
+        for (int j = 0; j<processCount; j++) {
+            if (graph[i][j] != -1) {
+                inDegree[j]++;
+            }
+        }
+    }
+    // 获取拓扑排序的列表
+    std::vector<int> toPoSort;
+    std::queue<int> zeroInDegreeQueue;
+    for (int i = 0; i<processCount; i++) {
+        if (inDegree[i] == 0) {
+            zeroInDegreeQueue.push(i);
+        }
+    }
+    while (!zeroInDegreeQueue.empty()) {
+        int temp = zeroInDegreeQueue.front();
+        zeroInDegreeQueue.pop();
+        toPoSort.push_back(temp);
+        for (int i = 0; i<processCount; i++) {
+            if (graph[temp][i] != -1) {
+                inDegree[i]--;
+                if (inDegree[i] == 0) {
+                    zeroInDegreeQueue.push(i);
+                }
+            }
+        }
+    }
+    // 检查是否存在环
+    if (toPoSort.size() != processCount) {
+        throw std::runtime_error(" get key process: The graph contains a cycle and cannot be topologically sorted.");
+    }
+
+    int ve[processCount] = {0}, vl[processCount];
+    std::fill_n(vl, processCount, INT_MAX);
+    for (int i = 0; i<toPoSort.size(); i++) {
+        for (int j = 0; j<processCount; j++) {
+            if (graph[j][toPoSort[i]] != -1) {
+                ve[toPoSort[i]] = std::max(ve[toPoSort[i]], ve[j] + graph[j][toPoSort[i]]);
+            }
+        }
+    }
+    vl[processCount-1] = ve[processCount-1];
+    for (int i = toPoSort.size() - 1; i >= 0; i--) {
+        for (int j = 0; j < processCount; j++) {
+            if (graph[toPoSort[i]][j] != -1) {
+                vl[toPoSort[i]] = std::min(vl[toPoSort[i]], vl[j] - graph[toPoSort[i]][j]);
+            }
+        }
+    }
+    for (int i =0; i<toPoSort.size(); i++) {
+        if (vl[toPoSort[i]] == ve[toPoSort[i]]) {
+            key_process.push_back(processList[toPoSort[i]]);
+        }
+    }
+    return key_process;
 }

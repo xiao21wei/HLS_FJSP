@@ -10,9 +10,9 @@
 #include <queue>
 
 
-void Init(std::vector<Machine> &machines, std::vector<Job> &jobs, std::vector<Order> &orders) {
+void Init(std::vector<Machine> &machines, std::vector<Job> &jobs, std::vector<Order> &orders, std::string file_path) {
     // // 重定向输入流为当前目录下的input.txt文件,使得使用std::cin读取文件内容，使用std::cout输出到控制台
-    std::string inputFilePath = "E:\\CLion\\project\\production_scheduling\\input.txt";
+    std::string inputFilePath = "E:\\CLion\\project\\production_scheduling\\" + file_path;
     std::ifstream in(inputFilePath);
     std::cin.rdbuf(in.rdbuf());
     if (!in) {
@@ -79,6 +79,7 @@ void OrderToJobList(const std::vector<Order> &orders, std::vector<std::string> &
     }
 }
 
+// ReSharper disable once CppParameterMayBeConstPtrOrRef
 Schedule GenerateInitialSolution(const std::vector<std::string> &jobList, const std::vector<Job> &jobs, std::vector<Machine> &machines) {
     Schedule schedule;
     const int machineNum = machines.size();
@@ -157,6 +158,7 @@ int GetProcessTime(const std::vector<Job> &jobs, const int machine_id, const int
 }
 
 std::vector<std::vector<int>> ScheduleItemsToGraph(Schedule &schedule, std::vector<Schedule_item> &schedule_items, const std::vector<Job> &jobs, const std::vector<std::string> &jobList, const bool flag) {
+    // std::cout << "ScheduleItemsToGraph start" << std::endl;
     std::vector<std::string> processList;  // 用于记录每个工序列表
     processList.push_back("start");
     for (auto schedule_item: schedule_items) {
@@ -167,8 +169,15 @@ std::vector<std::vector<int>> ScheduleItemsToGraph(Schedule &schedule, std::vect
     processList.push_back("end");
     const int processCount = processList.size();
 
+    // std::cout << "processCount: " << processCount << std::endl;
+    // for (auto process: processList) {
+    //     std::cout << process << " ";
+    // }
+    // std::cout << std::endl;
+
     // 使用邻接矩阵记录工序之间的关系
     std::vector<std::vector<int>> graph(processCount, std::vector<int>(processCount, -1));
+
     int job_id = 0, process_id = 0, index1 = 0, index2=0;
     for (auto schedule_item: schedule_items) {
         for (int i = 0; i<schedule_item.schedule_process.size(); i++) {
@@ -308,14 +317,14 @@ int CalculateTotalTime(Schedule &schedule) {
 }
 
 // 设置停止标志，当搜索时间超过指定时间或搜索次数超过指定次数时，停止搜索
-bool CheckStopFlag(const int &search_time, const int &count, int repeat_count) {
+bool CheckStopFlag(const int &search_time, const int &count, const int repeat_count, const int max_repeat_count) {
     if (const int now = time(nullptr); now - search_time > 300) {
         return false;
     }
     if (count > 1000) {
         return false;
     }
-    if (repeat_count>10) {
+    if (repeat_count>max_repeat_count) {
         return false;
     }
     return true;

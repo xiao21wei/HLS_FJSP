@@ -48,6 +48,7 @@ public:
 
     void AddProcess(int machine_id, int job_id, int process_id);
     void ToMapCode() const;
+    std::vector<std::string> GetKeyProcess() const;
 };
 
 

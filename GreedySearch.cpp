@@ -9,7 +9,6 @@
 #include <map>
 #include <ostream>
 #include <queue>
-#include <stdexcept>
 
 #include "DataProc.h"
 
@@ -46,83 +45,12 @@ Schedule GreedySearch(const Schedule &schedule, const std::vector<Job> &jobs, co
 
 Schedule GreedyAdjust(const Schedule &schedule, const std::vector<Job> &jobs, const std::vector<std::string> &jobList) {
     Schedule schedule1;
-    std::vector<std::string> key_process;
+
     const std::vector<std::vector<int>> graph = schedule.get_graph();
     std::vector<std::string> processList = schedule.get_processList();
     std::vector<Schedule_item> schedule_items = schedule.get_schedule_items();
+    std::vector<std::string> key_process = schedule.GetKeyProcess();
 
-    const int processCount = graph.size();
-    std::vector<int> inDegree(processCount, 0);  // 记录每个节点的入度
-    for (int i = 0; i<processCount; i++) {
-        for (int j = 0; j<processCount; j++) {
-            if (graph[i][j] != -1) {
-                inDegree[j]++;
-            }
-        }
-    }
-    // 获取拓扑排序的列表
-    std::vector<int> toPoSort;
-    std::queue<int> zeroInDegreeQueue;
-    for (int i = 0; i<processCount; i++) {
-        if (inDegree[i] == 0) {
-            zeroInDegreeQueue.push(i);
-        }
-    }
-    while (!zeroInDegreeQueue.empty()) {
-        int temp = zeroInDegreeQueue.front();
-        zeroInDegreeQueue.pop();
-        toPoSort.push_back(temp);
-        for (int i = 0; i<processCount; i++) {
-            if (graph[temp][i] != -1) {
-                inDegree[i]--;
-                if (inDegree[i] == 0) {
-                    zeroInDegreeQueue.push(i);
-                }
-            }
-        }
-    }
-    // std::cout << "Topological sort: ";
-    // for (int i = 0; i<toPoSort.size(); i++) {
-    //     std::cout << processList[toPoSort[i]] << " ";
-    // }
-    // std::cout << std::endl;
-
-    // 检查是否存在环
-    if (toPoSort.size() != processCount) {
-        throw std::runtime_error(" get key process: The graph contains a cycle and cannot be topologically sorted.");
-    }
-
-    int ve[processCount] = {0}, vl[processCount];
-    std::fill_n(vl, processCount, INT_MAX);
-    for (int i = 0; i<toPoSort.size(); i++) {
-        for (int j = 0; j<processCount; j++) {
-            if (graph[j][toPoSort[i]] != -1) {
-                ve[toPoSort[i]] = std::max(ve[toPoSort[i]], ve[j] + graph[j][toPoSort[i]]);
-            }
-        }
-    }
-    vl[processCount-1] = ve[processCount-1];
-    for (int i = toPoSort.size() - 1; i >= 0; i--) {
-        for (int j = 0; j < processCount; j++) {
-            if (graph[toPoSort[i]][j] != -1) {
-                vl[toPoSort[i]] = std::min(vl[toPoSort[i]], vl[j] - graph[toPoSort[i]][j]);
-            }
-        }
-    }
-    // std::cout << "ve: ";
-    // for (int i = 0; i<processCount; i++) {
-    //     std::cout << ve[i] << " ";
-    // }
-    // std::cout << std::endl;
-    // std::cout << "vl: ";
-    // for (int i = 0; i<processCount; i++) {
-    //     std::cout << vl[i] << " ";
-    // }
-    for (int i =0; i<toPoSort.size(); i++) {
-        if (vl[toPoSort[i]] == ve[toPoSort[i]]) {
-            key_process.push_back(processList[toPoSort[i]]);
-        }
-    }
     std::cout << std::endl;
     for (const auto &process: key_process) {
         std::cout << process << " ";
@@ -373,12 +301,8 @@ Schedule MoveNeighborSearch(const Schedule &schedule, const std::vector<Job> &jo
                     temp_item_i = i+1;
                 }
             }
-            // std::cout << "temp_item_i: " << temp_item_i << std::endl;
-            Schedule_process temp_process_1;
-            temp_process_1.job_id = job_id;
-            temp_process_1.process_id = process_id;
 
-            schedule_items[temp_machine_id].schedule_process.insert(schedule_items[temp_machine_id].schedule_process.begin()+temp_item_i, temp_process_1);
+            schedule_items[temp_machine_id].schedule_process.insert(schedule_items[temp_machine_id].schedule_process.begin()+temp_item_i, Schedule_process{job_id, process_id});
             schedule_items[temp_machine_id].process_count++;
             std::vector<std::vector<int>> graph1 = ScheduleItemsToGraph(res_schedule, schedule_items, jobs, jobList, false);
             res_schedule.set_graph(graph1);
