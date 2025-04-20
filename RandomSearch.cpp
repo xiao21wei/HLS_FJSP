@@ -164,7 +164,8 @@ void EncodeSchedule(const Schedule &schedule, const std::vector<Job> &jobs, cons
         }
     }
     for (int i = 1;i<schedule.get_processList().size()-1;i++) {
-        operation_sequencing_code.push_back(std::stoi(schedule.get_processList()[i].substr(0, schedule.get_processList()[1].find('-'))));
+
+        operation_sequencing_code.push_back(std::stoi(schedule.get_processList()[i].substr(0, schedule.get_processList()[i].find('-'))));
     }
 }
 

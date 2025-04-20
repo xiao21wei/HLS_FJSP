@@ -24,7 +24,7 @@ int main(int argc, char *argv[]) {
     int max_iter_count = 30;  // 单轮优化最大迭代次数，表示每次搜索的最大迭代次数
     int population_size = 20;  // 种群大小，表示遗传算法中种群的大小
     int tabu_list_length = 10;  // 禁忌表长度，表示禁忌搜索算法中禁忌表的长度
-    int max_repeat_count = 20;  // 最优解最大重复次数，达到最大重复次数则退出搜索
+    int max_repeat_count = 40;  // 最优解最大重复次数，达到最大重复次数则退出搜索
 
     // 生成初始解
     Schedule schedule0 = GenerateInitialSolution(jobList, jobs, machines);
@@ -62,8 +62,8 @@ int main(int argc, char *argv[]) {
             else {
                 // 选择随机搜索模式
                 // std::cout << "Random search2" << std::endl;
-                input_schedule = RandomSearch(input_schedule, jobs, machines, jobList, random_search_strategy_param, repeat_count, max_repeat_count, max_iter_count, tabu_list_length, population_size);
-                if (input_schedule.get_TotalTime()<output_schedule.get_TotalTime()) {
+                temp_schedule = RandomSearch(input_schedule, jobs, machines, jobList, random_search_strategy_param, repeat_count, max_repeat_count, max_iter_count, tabu_list_length, population_size);
+                if (temp_schedule.get_TotalTime()<output_schedule.get_TotalTime()) {
                     output_schedule = temp_schedule;
                     input_schedule = temp_schedule;
                 }
@@ -87,6 +87,6 @@ int main(int argc, char *argv[]) {
     // 对于file_path为fjsp.hurink.vdata-mt20.m5j20c5.txt 输出格式为：hurink.vdata-mt20.m5j20c5
     cout << "search_time:" << time(nullptr) - search_time << "s" << endl;
     cout << "repeat_count:" << repeat_count << endl;
-    cout << "count" << count << endl;
+    cout << "count:" << count << endl;
     return 0;
 }

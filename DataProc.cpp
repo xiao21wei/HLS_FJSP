@@ -318,7 +318,7 @@ int CalculateTotalTime(Schedule &schedule) {
 
 // 设置停止标志，当搜索时间超过指定时间或搜索次数超过指定次数时，停止搜索
 bool CheckStopFlag(const int &search_time, const int &count, const int repeat_count, const int max_repeat_count) {
-    if (const int now = time(nullptr); now - search_time > 300) {
+    if (const int now = time(nullptr); now - search_time > 3000) {
         return false;
     }
     if (count > 1000) {
