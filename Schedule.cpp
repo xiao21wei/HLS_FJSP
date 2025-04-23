@@ -5,6 +5,7 @@
 #include "Schedule.h"
 #include <iostream>
 #include <queue>
+#include <climits>
 
 
 Schedule::Schedule() {
@@ -108,8 +109,7 @@ std::vector<std::string> Schedule::GetKeyProcess() const {
         throw std::runtime_error(" get key process: The graph contains a cycle and cannot be topologically sorted.");
     }
 
-    int ve[processCount] = {0}, vl[processCount];
-    std::fill_n(vl, processCount, INT_MAX);
+    std::vector<int> ve(processCount, 0), vl(processCount, INT_MAX);
     for (int i = 0; i<toPoSort.size(); i++) {
         for (int j = 0; j<processCount; j++) {
             if (graph[j][toPoSort[i]] != -1) {

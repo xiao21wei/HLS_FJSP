@@ -11,6 +11,7 @@
 #include <queue>
 
 #include "DataProc.h"
+#include <climits>
 
 
 Schedule GreedySearch(const Schedule &schedule, const std::vector<Job> &jobs, const std::vector<std::string> &jobList, const int iter_count) {
@@ -185,7 +186,7 @@ Schedule ExchangeNeighborSearch(const Schedule &schedule, const std::vector<Job>
         }
     }
     if (temp_process != "")
-        processlist.erase(std::ranges::remove(processlist, temp_process).begin(), processlist.end());
+        processlist.erase(std::remove(processlist.begin(), processlist.end(), temp_process), processlist.end());
     return res_schedule;
 }
 
@@ -199,7 +200,8 @@ std::vector<std::string> ScoreProcessForExchange(const Schedule &schedule, const
         for (int i = 0; i<jobs.size(); i++) {
             if (job == jobs[i].get_job_name()) {
                 for (int j = 0; j<jobs[i].get_process_count(); j++) {
-                    if (const int item_index = GetItemIndex(schedule, i, j); item_index != -1) {
+                    const int item_index = GetItemIndex(schedule, i, j);
+                     if (item_index != -1) {
                         temp_list[jobs[i].get_job_name() + "-" + std::to_string(j)] = item_index;
                     }
                 }
@@ -208,7 +210,7 @@ std::vector<std::string> ScoreProcessForExchange(const Schedule &schedule, const
     }
     std::vector<std::pair<std::string, int>> temp_vec(temp_list.begin(), temp_list.end());
     // 按照工序编号从小到大排序，工序编号相同时，按照调度位置从大到小排序，工序编号从key中截取-后的数字进行比较
-    std::ranges::sort(temp_vec, [](const std::pair<std::string, int> &a, const std::pair<std::string, int> &b) {
+    std::sort(temp_vec.begin(), temp_vec.end(), [](const std::pair<std::string, int> &a, const std::pair<std::string, int> &b) {
         return std::stoi(a.first.substr(a.first.find('-')+1)) < std::stoi(b.first.substr(b.first.find('-')+1)) ||
                (std::stoi(a.first.substr(a.first.find('-')+1)) == std::stoi(b.first.substr(b.first.find('-')+1)) && a.second > b.second);
     });
@@ -322,7 +324,7 @@ Schedule MoveNeighborSearch(const Schedule &schedule, const std::vector<Job> &jo
         }
     }
     if (temp_process != "")
-        processlist.erase(std::ranges::remove(processlist, temp_process).begin(), processlist.end());
+        processlist.erase(std::remove(processlist.begin(), processlist.end(), temp_process), processlist.end());
     return res_schedule;
 }
 
@@ -358,7 +360,7 @@ std::vector<std::string> ScoreProcessForMove(const Schedule &schedule, const std
     }
     // 按照工序的deffer从大到小排序
     std::vector<std::pair<std::string, int>> temp_vec(temp_list.begin(), temp_list.end());
-    std::ranges::sort(temp_vec, [](const std::pair<std::string, int> &a, const std::pair<std::string, int> &b) {
+    std::sort(temp_vec.begin(), temp_vec.end(), [](const std::pair<std::string, int> &a, const std::pair<std::string, int> &b) {
         return a.second > b.second;
     });
     // 将排序后的工序名称存入res_processes中

@@ -24,7 +24,7 @@ int main(int argc, char *argv[]) {
     int max_iter_count = 30;  // 单轮优化最大迭代次数，表示每次搜索的最大迭代次数
     int population_size = 20;  // 种群大小，表示遗传算法中种群的大小
     int tabu_list_length = 10;  // 禁忌表长度，表示禁忌搜索算法中禁忌表的长度
-    int max_repeat_count = 40;  // 最优解最大重复次数，达到最大重复次数则退出搜索
+    int max_repeat_count = 20;  // 最优解最大重复次数，达到最大重复次数则退出搜索
 
     // 生成初始解
     Schedule schedule0 = GenerateInitialSolution(jobList, jobs, machines);

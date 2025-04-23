@@ -1,4 +1,4 @@
-cmake_minimum_required(VERSION 3.30)
+cmake_minimum_required(VERSION 3.22)
 set(CMAKE_EXE_LINKER_FLAGS "-static-libgcc -static-libstdc++")
 project(production_scheduling)
 

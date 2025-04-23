@@ -165,7 +165,7 @@ std::string ScheduleToString(const Schedule &schedule) {
 
 bool IsInTabuList(const Schedule &schedule, const std::vector<std::string> &tabu_list) {
     const std::string schedule_str = ScheduleToString(schedule);
-    return std::ranges::find(tabu_list, schedule_str) != tabu_list.end();
+    return std::find(tabu_list.begin(), tabu_list.end(), schedule_str) != tabu_list.end();
 }
 
 void AddScheduleToTabuList(const Schedule &schedule, std::vector<std::string> &tabu_list, const int tabu_list_length) {

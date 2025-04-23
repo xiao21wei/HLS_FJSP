@@ -12,7 +12,7 @@
 
 void Init(std::vector<Machine> &machines, std::vector<Job> &jobs, std::vector<Order> &orders, std::string file_path) {
     // // 重定向输入流为当前目录下的input.txt文件,使得使用std::cin读取文件内容，使用std::cout输出到控制台
-    std::string inputFilePath = "E:\\CLion\\project\\production_scheduling\\" + file_path;
+    std::string inputFilePath = "/data/luopw/production_scheduling/" + file_path;
     std::ifstream in(inputFilePath);
     std::cin.rdbuf(in.rdbuf());
     if (!in) {
@@ -318,7 +318,8 @@ int CalculateTotalTime(Schedule &schedule) {
 
 // 设置停止标志，当搜索时间超过指定时间或搜索次数超过指定次数时，停止搜索
 bool CheckStopFlag(const int &search_time, const int &count, const int repeat_count, const int max_repeat_count) {
-    if (const int now = time(nullptr); now - search_time > 3000) {
+    const int now = time(nullptr);
+    if (now - search_time > 30000) {
         return false;
     }
     if (count > 1000) {

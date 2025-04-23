@@ -12,6 +12,7 @@
 
 #include "DataProc.h"
 #include "TabuSearch.h"
+#include <climits>
 
 
 Schedule RandomSearch(const Schedule &schedule, const std::vector<Job> &jobs, const std::vector<Machine> &machines, const std::vector<std::string> &jobList, const double strategy_param, const int repeat_count, const int max_repeat_count, const int max_iter_count, const int tabu_list_length, const int population_size) {
@@ -76,9 +77,11 @@ Schedule AggressiveSearch(const Schedule &schedule, const std::vector<Job> &jobs
             after_machine_selection_code.clear();
             after_operation_sequencing_code.clear();
             fitness_list.clear();
-            if (random_num = static_cast<double>(std::rand()) / RAND_MAX; random_num < cross_rate) {
+            random_num = static_cast<double>(std::rand()) / RAND_MAX;
+            if (random_num < cross_rate) {
                 int parent1 = std::rand() % population_machine_selection_code.size();
-                if (random_num = static_cast<double>(std::rand()) / RAND_MAX; random_num < cross_machine_rate) {
+                random_num = static_cast<double>(std::rand()) / RAND_MAX;
+                if (random_num < cross_machine_rate) {
                     MachineCross(population_machine_selection_code[i], population_machine_selection_code[parent1], temp_machine1, temp_machine2);
                     after_machine_selection_code.push_back(temp_machine1);
                     after_machine_selection_code.push_back(temp_machine2);
@@ -96,8 +99,10 @@ Schedule AggressiveSearch(const Schedule &schedule, const std::vector<Job> &jobs
                 after_machine_selection_code.push_back(population_machine_selection_code[i]);
                 after_operation_sequencing_code.push_back(population_operation_sequencing_code[i]);
             }
-            if (random_num = static_cast<double>(std::rand()) / RAND_MAX; random_num < variation_rate) {
-                if (random_num = static_cast<double>(std::rand()) / RAND_MAX; random_num < variation_machine_rate) {
+            random_num = static_cast<double>(std::rand()) / RAND_MAX;
+            if (random_num < variation_rate) {
+                random_num = static_cast<double>(std::rand()) / RAND_MAX;
+                if (random_num < variation_machine_rate) {
                     MachineVariation(population_machine_selection_code[i], jobs, jobList, temp_machine1);
                     after_machine_selection_code.push_back(temp_machine1);
                     after_operation_sequencing_code.push_back(population_operation_sequencing_code[i]);
@@ -284,7 +289,7 @@ void GlobalInitializePopulation(const std::vector<Job> &jobs, const std::vector<
                     }
                 }
                 machine_time[job_process.process_item[min_machine].machine_id] = min_time;
-                if (!temp_machine_selection_code_map.contains(temp_jobList[temp_job_id])) {
+                if (temp_machine_selection_code_map.find(temp_jobList[temp_job_id]) == temp_machine_selection_code_map.end()) {
                     temp_machine_selection_code_map[temp_jobList[temp_job_id]] = std::vector<int>();
                 }
                 temp_machine_selection_code_map[temp_jobList[temp_job_id]].push_back(min_machine);
@@ -292,11 +297,13 @@ void GlobalInitializePopulation(const std::vector<Job> &jobs, const std::vector<
             temp_jobList.erase(temp_jobList.begin() + temp_job_id);  // 删除已经使用的工件
         }
         std::vector<int> temp_operation_sequencing_code = operation_sequencing_code;
-        std::ranges::shuffle(temp_operation_sequencing_code, std::default_random_engine(std::rand()));
+        std::random_device rd;
+        std::mt19937 gen(rd());
+        std::shuffle(temp_operation_sequencing_code.begin(), temp_operation_sequencing_code.end(), gen);
 
         for (int i =0; i<jobList.size();i++) {
             std::string temp_job_name = jobList[i];
-            if (temp_machine_selection_code_map.contains(temp_job_name)) {
+            if (temp_machine_selection_code_map.find(temp_job_name) != temp_machine_selection_code_map.end()) {
                 for (int j =0;j<temp_machine_selection_code_map[temp_job_name].size();j++) {
                     temp_machine_selection_code.push_back(temp_machine_selection_code_map[temp_job_name][j]);
                 }
@@ -346,7 +353,9 @@ void LocalInitializePopulation(const std::vector<Job> &jobs, const std::vector<M
             temp_jobList.erase(temp_jobList.begin() + temp_job_id);  // 删除已经使用的工件
         }
         std::vector<int> temp_operation_sequencing_code = operation_sequencing_code;
-        std::ranges::shuffle(temp_operation_sequencing_code, std::default_random_engine(std::rand()));
+        std::random_device rd;
+        std::default_random_engine rng(rd());
+        std::shuffle(temp_operation_sequencing_code.begin(), temp_operation_sequencing_code.end(), rng);
 
         population_machine_selection_code.push_back(temp_machine_selection_code);
         population_operation_sequencing_code.push_back(temp_operation_sequencing_code);
@@ -375,7 +384,9 @@ void RandomInitializePopulation(const std::vector<Job> &jobs, const std::vector<
             }
         }
         std::vector<int> temp_operation_sequencing_code = operation_sequencing_code;
-        std::ranges::shuffle(temp_operation_sequencing_code, std::default_random_engine(std::rand()));
+        std::random_device rd;
+        std::mt19937 gen(rd());
+        std::shuffle(temp_operation_sequencing_code.begin(), temp_operation_sequencing_code.end(), gen);
 
         population_machine_selection_code.push_back(temp_machine_selection_code);
         population_operation_sequencing_code.push_back(temp_operation_sequencing_code);
@@ -392,13 +403,13 @@ void MachineCross(const std::vector<int> &parent1, const std::vector<int> &paren
     std::vector<int> cross_point;  // 交叉点,生成r个互不相等的随机数
     for (int i = 0; i < r; i++) {
         int temp = std::rand() % parent_count;
-        while (std::ranges::find(cross_point, temp) != cross_point.end()) {
+        while (std::find(cross_point.begin(), cross_point.end(), temp) != cross_point.end()) {
             temp = std::rand() % parent_count;
         }
         cross_point.push_back(temp);
     }
     for (int i = 0; i < parent_count; i++) {
-        if (std::ranges::find(cross_point, i) != cross_point.end()) {
+        if (std::find(cross_point.begin(), cross_point.end(), i) != cross_point.end()) {
             child1.push_back(parent1[i]);
             child2.push_back(parent2[i]);
         }
@@ -419,7 +430,7 @@ void OperationCross(const std::vector<int> &parent1, const std::vector<int> &par
             job_id_list.push_back(parent1[i]);
         }
         else {
-            if (std::ranges::find(job_id_list, parent1[i]) == job_id_list.end()) {
+            if (std::find(job_id_list.begin(), job_id_list.end(), parent1[i]) == job_id_list.end()) {
                 job_id_list.push_back(parent1[i]);
             }
         }
@@ -427,18 +438,19 @@ void OperationCross(const std::vector<int> &parent1, const std::vector<int> &par
     std::set<int> job_set1;
     int random_num = 0;
     for (int i = 0; i < job_id_list.size(); i++) {
-        if (random_num = std::rand() % 2; random_num == 0) {
+        random_num = std::rand() % 2;
+        if (random_num == 0) {
             job_set1.insert(job_id_list[i]);
         }
     }
     int index =0;
     for (int i =0; i< parent1.size();i++) {
-        if (job_set1.contains(parent1[i])) {
+        if (job_set1.find(parent1[i]) != job_set1.end()) {
             child1.push_back(parent1[i]);
         }
         else {
             for (int k=index; k<parent2.size(); k++) {
-                if (!job_set1.contains(parent2[k])) {
+                if (job_set1.find(parent2[k]) == job_set1.end()) {
                     child1.push_back(parent2[k]);
                     index = k+1;
                     break;
@@ -448,12 +460,12 @@ void OperationCross(const std::vector<int> &parent1, const std::vector<int> &par
     }
     index = 0;
     for (int i = 0; i < parent2.size(); i++) {
-        if (!job_set1.contains(parent2[i])) {
+        if (job_set1.find(parent2[i]) == job_set1.end()) {
             child2.push_back(parent2[i]);
         }
         else {
             for (int k = index; k < parent1.size(); k++) {
-                if (job_set1.contains(parent1[k])) {
+                if (job_set1.find(parent1[k]) != job_set1.end()) {
                     child2.push_back(parent1[k]);
                     index = k + 1;
                     break;
@@ -470,7 +482,7 @@ void MachineVariation(const std::vector<int> &parent, const std::vector<Job> &jo
     std::vector<int> variation_point;  // 变异点,生成r个互不相等的随机数
     for (int i = 0; i < r; i++) {
         int temp = std::rand() % parent_count;
-        while (std::ranges::find(variation_point, temp) != variation_point.end()) {
+        while (std::find(variation_point.begin(), variation_point.end(), temp) != variation_point.end()) {
             temp = std::rand() % parent_count;
         }
         variation_point.push_back(temp);
@@ -486,7 +498,7 @@ void MachineVariation(const std::vector<int> &parent, const std::vector<Job> &jo
         }
         for (const auto job_process: job.get_job_process()) {
             now_index++;
-            if (std::ranges::find(variation_point, now_index) != variation_point.end()) {
+            if (std::find(variation_point.begin(), variation_point.end(), now_index) != variation_point.end()) {
                 int min_machine = 0;
                 int min_time = job_process.process_item[0].process_time;
                 for (int i = 1; i < job_process.machine_count; i++) {
@@ -503,7 +515,9 @@ void MachineVariation(const std::vector<int> &parent, const std::vector<Job> &jo
 
 void OperationVariation(const std::vector<int> &parent, std::vector<int> &child) {
     child = parent;
-    std::ranges::shuffle(child, std::default_random_engine(std::rand()));
+    std::random_device rd;
+    std::default_random_engine rng(rd());
+    std::shuffle(child.begin(), child.end(), rng);
 }
 
 int CalculateFitness(const std::vector<int> &machine_selection_code, const std::vector<int> &operation_sequencing_code, const std::vector<Job> &jobs, const std::vector<std::string> &jobList, const Schedule &schedule0) {
