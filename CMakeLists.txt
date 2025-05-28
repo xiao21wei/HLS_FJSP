@@ -20,4 +20,6 @@ add_executable(production_scheduling main.cpp
         RandomSearch.cpp
         RandomSearch.h
         TabuSearch.cpp
-        TabuSearch.h)
+        TabuSearch.h
+        Experiment.cpp
+        Experiment.h)

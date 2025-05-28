@@ -29,3 +29,16 @@ void Job::to_string() {
         }
     }
 }
+
+int Job::getTotalAverageProcessTime() const {
+    int total_time = 0;
+    for (auto &[machine_count, process_item] : job_process) {
+        int temp_time =0 ;
+        for (auto &[process_id, machine_id, process_time] : process_item) {
+            temp_time += process_time;
+        }
+        total_time += temp_time / machine_count;
+    }
+    // std::cout << "total_time: " << total_time << std::endl;
+    return total_time;
+}

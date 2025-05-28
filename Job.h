@@ -35,6 +35,8 @@ public:
     void set_process_count(int process_count);
     void set_job_process(const std::vector<Job_process> &job_process);
     void to_string();
+
+    int getTotalAverageProcessTime() const;
 };
 
 #endif //JOB_H

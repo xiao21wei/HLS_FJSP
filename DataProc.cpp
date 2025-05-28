@@ -16,7 +16,7 @@ void Init(std::vector<Machine> &machines, std::vector<Job> &jobs, std::vector<Or
     std::ifstream in(inputFilePath);
     std::cin.rdbuf(in.rdbuf());
     if (!in) {
-        std::cerr << "Error: Cannot open input file." << std::endl;
+        std::cerr << "Error: Cannot open input file: "<< inputFilePath << std::endl;
         return;
     }
 

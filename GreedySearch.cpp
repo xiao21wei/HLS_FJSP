@@ -44,6 +44,7 @@ Schedule GreedySearch(const Schedule &schedule, const std::vector<Job> &jobs, co
     return best_schedule;
 }
 
+// 已弃用
 Schedule GreedyAdjust(const Schedule &schedule, const std::vector<Job> &jobs, const std::vector<std::string> &jobList) {
     Schedule schedule1;
 
