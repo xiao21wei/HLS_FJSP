@@ -8,11 +8,71 @@
 #include <fstream>
 #include <iostream>
 #include <queue>
+#include <unordered_map>
+
+namespace {
+
+std::string BuildProcessKey(const int job_id, const int process_id) {
+    return std::to_string(job_id) + "-" + std::to_string(process_id);
+}
+
+struct ProcessRouteInfo {
+    int index = -1;
+    int machine_id = -1;
+};
+
+std::unordered_map<std::string, const Job *> BuildJobNameMap(const std::vector<Job> &jobs) {
+    std::unordered_map<std::string, const Job *> job_name_map;
+    job_name_map.reserve(jobs.size());
+    for (const auto &job : jobs) {
+        job_name_map[job.get_job_name()] = &job;
+    }
+    return job_name_map;
+}
+
+std::unordered_map<int, const Job *> BuildJobIdMap(const std::vector<Job> &jobs) {
+    std::unordered_map<int, const Job *> job_id_map;
+    job_id_map.reserve(jobs.size());
+    for (const auto &job : jobs) {
+        job_id_map[job.get_job_id()] = &job;
+    }
+    return job_id_map;
+}
+
+std::unordered_map<long long, int> BuildProcessTimeMap(const std::vector<Job> &jobs) {
+    std::unordered_map<long long, int> process_time_map;
+    for (const auto &job : jobs) {
+        const auto job_processes = job.get_job_process();
+        for (const auto &job_process : job_processes) {
+            for (const auto &item : job_process.process_item) {
+                const long long key =
+                    (static_cast<long long>(job.get_job_id()) << 32) ^
+                    (static_cast<long long>(item.process_id) << 16) ^
+                    static_cast<unsigned int>(item.machine_id);
+                process_time_map[key] = item.process_time;
+            }
+        }
+    }
+    return process_time_map;
+}
+
+long long BuildProcessTimeKey(const int job_id, const int process_id, const int machine_id) {
+    return (static_cast<long long>(job_id) << 32) ^
+           (static_cast<long long>(process_id) << 16) ^
+           static_cast<unsigned int>(machine_id);
+}
+
+}  // namespace
 
 
 void Init(std::vector<Machine> &machines, std::vector<Job> &jobs, std::vector<Order> &orders, std::string file_path) {
     // // 重定向输入流为当前目录下的input.txt文件,使得使用std::cin读取文件内容，使用std::cout输出到控制台
-    std::string inputFilePath = "/data/luopw/production_scheduling/" + file_path;
+    std::string inputFilePath = file_path;
+    // std::cout << "Input file path: " << inputFilePath << std::endl;
+    if (inputFilePath.empty()) {
+        std::cerr << "Error: Input file path is empty." << std::endl;
+        return;
+    }
     std::ifstream in(inputFilePath);
     std::cin.rdbuf(in.rdbuf());
     if (!in) {
@@ -79,6 +139,61 @@ void OrderToJobList(const std::vector<Order> &orders, std::vector<std::string> &
     }
 }
 
+Schedule GenerateSolution(std::string file_path, const std::vector<std::string> &jobList, const std::vector<Job> &jobs, std::vector<Machine> &machines)
+{
+    Schedule schedule;
+    std::string inputFilePath = file_path;
+    // std::cout << "Input file path: " << inputFilePath << std::endl;
+    if (inputFilePath.empty())
+    {
+        std::cerr << "Error: Input file path is empty." << std::endl;
+        return schedule;
+    }
+    std::ifstream in(inputFilePath);
+    std::cin.rdbuf(in.rdbuf());
+    if (!in)
+    {
+        std::cerr << "Error: Cannot open input file: " << inputFilePath << std::endl;
+        return schedule;
+    }
+    int machineNum = 0;
+    std::cin >> machineNum;
+    schedule.set_machine_count(machineNum);
+    schedule.set_schedule_id(0);
+
+    std::vector<Schedule_item> temp_schedule_items;
+
+    for (int i = 0; i < machineNum; i++)
+    {
+        Schedule_item scheduleItem;
+        scheduleItem.machine_id = i;
+        int ope_num = 0;
+        std::cin >> ope_num;
+        scheduleItem.process_count = ope_num;
+        for (int j = 0; j < ope_num; j++)
+        {
+            int job_id = 0, process_id = 0;
+            std::cin >> job_id >> process_id;
+            Schedule_process scheduleProcess;
+            scheduleProcess.job_id = job_id;
+            scheduleProcess.process_id = process_id;
+            scheduleItem.schedule_process.push_back(scheduleProcess);
+        }
+        temp_schedule_items.push_back(scheduleItem);
+    }
+    schedule.set_schedule_items(temp_schedule_items);
+    // 输出schedule items
+    // for (auto &item : temp_schedule_items) {
+    //     std::cout << "Machine ID: " << item.machine_id << ", Process Count: " << item.process_count << std::endl;
+    //     for (auto &process : item.schedule_process) {
+    //         std::cout << "  Job ID: " << process.job_id << ", Process ID: " << process.process_id << std::endl;
+    //     }
+    // }
+    std::vector<std::vector<int>> graph = ScheduleItemsToGraph(schedule, temp_schedule_items, jobs, jobList, true, machines);
+    schedule.set_schedule_id(0);
+    return schedule;
+}
+
 // ReSharper disable once CppParameterMayBeConstPtrOrRef
 Schedule GenerateInitialSolution(const std::vector<std::string> &jobList, const std::vector<Job> &jobs, std::vector<Machine> &machines) {
     Schedule schedule;
@@ -116,10 +231,24 @@ Schedule GenerateInitialSolution(const std::vector<std::string> &jobList, const 
                     }
                 }
             }
-            schedule.AddProcess(temp_machine_id, job.get_job_id(), process_item[0].process_id);
+            int temp_machine_id_1 = temp_machine_id;
+            double machine_with_min_failure_rate = machines[temp_machine_id_1].get_failure_rate();
+            for (int i = 1; i < process_item.size(); i++) {
+                for (auto machine : machines) {
+                    if (machine.get_machine_id() == process_item[i].machine_id){
+                        if (machine.get_process_count() == machine_with_min_process_count){
+                            if (machine.get_failure_rate() < machine_with_min_failure_rate){
+                                temp_machine_id_1 = process_item[i].machine_id;
+                                machine_with_min_failure_rate = machine.get_failure_rate();
+                            }
+                        }
+                    }
+                }
+            }
+            schedule.AddProcess(temp_machine_id_1, job.get_job_id(), process_item[0].process_id);
             // 将temp_machine_id对应的机器的process_count加1
             for (auto &machine : machines) {
-                if (machine.get_machine_id() == temp_machine_id) {
+                if (machine.get_machine_id() == temp_machine_id_1) {
                     machine.set_process_count(machine.get_process_count() + 1);
                     break;
                 }
@@ -127,7 +256,7 @@ Schedule GenerateInitialSolution(const std::vector<std::string> &jobList, const 
         }
     }
     std::vector<Schedule_item> temp_items = schedule.get_schedule_items();
-    std::vector<std::vector<int>> graph = ScheduleItemsToGraph(schedule, temp_items, jobs, jobList, true);
+    std::vector<std::vector<int>> graph = ScheduleItemsToGraph(schedule, temp_items, jobs, jobList, true, machines);
     schedule.set_schedule_id(0);
     return schedule;
 }
@@ -143,10 +272,10 @@ Job SelectJobByJobName(const std::vector<Job> &jobs, const std::string &jobName)
 }
 
 int GetProcessTime(const std::vector<Job> &jobs, const int machine_id, const int job_id, const int process_id) {
-    for (auto job : jobs) {
+    for (const auto &job : jobs) {
         if (job.get_job_id() == job_id) {
-            for (auto &[machine_count, process_item] : job.get_job_process()) {
-                for (auto &[temp_process_id, temp_machine_id, temp_process_time] : process_item) {
+            for (const auto &[machine_count, process_item] : job.get_job_process()) {
+                for (const auto &[temp_process_id, temp_machine_id, temp_process_time] : process_item) {
                     if (machine_id == temp_machine_id && process_id == temp_process_id) {
                         return temp_process_time;
                     }
@@ -157,17 +286,29 @@ int GetProcessTime(const std::vector<Job> &jobs, const int machine_id, const int
     return 0;
 }
 
-std::vector<std::vector<int>> ScheduleItemsToGraph(Schedule &schedule, std::vector<Schedule_item> &schedule_items, const std::vector<Job> &jobs, const std::vector<std::string> &jobList, const bool flag) {
+std::vector<std::vector<int>> ScheduleItemsToGraph(Schedule &schedule, std::vector<Schedule_item> &schedule_items, const std::vector<Job> &jobs, const std::vector<std::string> &jobList, const bool flag, std::vector<Machine> &machines) {
     // std::cout << "ScheduleItemsToGraph start" << std::endl;
     std::vector<std::string> processList;  // 用于记录每个工序列表
+    int scheduled_process_count = 0;
+    for (const auto &schedule_item : schedule_items) {
+        scheduled_process_count += schedule_item.process_count;
+    }
+    processList.reserve(scheduled_process_count + 2);
     processList.push_back("start");
-    for (auto schedule_item: schedule_items) {
-        for (auto [job_id, process_id]: schedule_item.schedule_process) {
-            processList.push_back(std::to_string(job_id) + "-" + std::to_string(process_id));
+    std::unordered_map<std::string, ProcessRouteInfo> process_route_map;
+    process_route_map.reserve(scheduled_process_count);
+    for (const auto &schedule_item: schedule_items) {
+        for (const auto &[job_id, process_id]: schedule_item.schedule_process) {
+            const std::string process_key = BuildProcessKey(job_id, process_id);
+            process_route_map[process_key] = {static_cast<int>(processList.size()), schedule_item.machine_id};
+            processList.push_back(process_key);
         }
     }
     processList.push_back("end");
     const int processCount = processList.size();
+    const int end_index = processCount - 1;
+    const auto process_time_map = BuildProcessTimeMap(jobs);
+    const auto job_name_map = BuildJobNameMap(jobs);
 
     // std::cout << "processCount: " << processCount << std::endl;
     // for (auto process: processList) {
@@ -178,111 +319,101 @@ std::vector<std::vector<int>> ScheduleItemsToGraph(Schedule &schedule, std::vect
     // 使用邻接矩阵记录工序之间的关系
     std::vector<std::vector<int>> graph(processCount, std::vector<int>(processCount, -1));
 
-    int job_id = 0, process_id = 0, index1 = 0, index2=0;
-    for (auto schedule_item: schedule_items) {
-        for (int i = 0; i<schedule_item.schedule_process.size(); i++) {
-
-            // 在processList中查找第i项的job_id-process_id的索引
-            job_id = schedule_item.schedule_process[i].job_id;
-            process_id = schedule_item.schedule_process[i].process_id;
-            for (int i1 = 0; i1<processList.size(); i1++) {
-                if (processList[i1] == std::to_string(job_id) + "-" + std::to_string(process_id)) {
-                    index1 = i1;
-                    break;
-                }
-            }
-            if (i==0 && process_id == 0) {
+    for (const auto &schedule_item: schedule_items) {
+        for (int i = 0; i < schedule_item.schedule_process.size(); ++i) {
+            const int job_id = schedule_item.schedule_process[i].job_id;
+            const int process_id = schedule_item.schedule_process[i].process_id;
+            const int index1 = process_route_map[BuildProcessKey(job_id, process_id)].index;
+            if (i == 0 && process_id == 0) {
                 graph[0][index1] = 0;
             }
-            if(i == schedule_item.schedule_process.size()-1) {
-                graph[index1][processCount-1] = GetProcessTime(jobs, schedule_item.machine_id, job_id, process_id);
+            if (i == schedule_item.schedule_process.size() - 1) {
+                const auto process_time_it = process_time_map.find(BuildProcessTimeKey(job_id, process_id, schedule_item.machine_id));
+                graph[index1][end_index] = process_time_it == process_time_map.end() ? 0 : process_time_it->second;
             }
-            if (i!=0){
-                // 在processList中查找第i-1项的job_id-process_id的索引
-                job_id = schedule_item.schedule_process[i-1].job_id;
-                process_id = schedule_item.schedule_process[i-1].process_id;
-                for (int i1 = 0; i1<processList.size(); i1++) {
-                    if (processList[i1] == std::to_string(job_id) + "-" + std::to_string(process_id)) {
-                        index2 = i1;
-                        break;
-                    }
-                }
-                graph[index2][index1] = GetProcessTime(jobs, schedule_item.machine_id, job_id, process_id);
+            if (i != 0) {
+                const int prev_job_id = schedule_item.schedule_process[i - 1].job_id;
+                const int prev_process_id = schedule_item.schedule_process[i - 1].process_id;
+                const int index2 = process_route_map[BuildProcessKey(prev_job_id, prev_process_id)].index;
+                const auto process_time_it = process_time_map.find(BuildProcessTimeKey(prev_job_id, prev_process_id, schedule_item.machine_id));
+                graph[index2][index1] = process_time_it == process_time_map.end() ? 0 : process_time_it->second;
             }
         }
     }
 
     // 遍历待加工工件列表jobList,按照工件的工序，添加工序之间的关系
-    for (auto job: jobList) {
-        for (auto jobItem: jobs) {
-            if (jobItem.get_job_name() == job.substr(0, job.find('-'))) {
-                const int jobProcessCount = jobItem.get_process_count();
-                job_id = jobItem.get_job_id();
-                for (int i =0;i<jobProcessCount-1;i++) {
-                    process_id = i;
-                    for (int i1 = 0; i1<processList.size(); i1++) {
-                        if (processList[i1] == std::to_string(job_id) + "-" + std::to_string(process_id)) {
-                            index1 = i1;
-                            break;
-                        }
-                    }
-                    process_id = i+1;
-                    for (int i1 = 0; i1<processList.size(); i1++) {
-                        if (processList[i1] == std::to_string(job_id) + "-" + std::to_string(process_id)) {
-                            index2 = i1;
-                            break;
-                        }
-                    }
-                    // 查找job_id, process_id-1对应的工序在哪个机器上运行
-                    int temp_machine_id = -1;
-                    for (auto schedule_item: schedule_items) {
-                        for (auto [job_id1, process_id1]: schedule_item.schedule_process) {
-                            if (job_id1 == job_id && process_id1 == process_id-1) {
-                                temp_machine_id = schedule_item.machine_id;
-                                break;
-                            }
-                        }
-                    }
-                    graph[index1][index2] = GetProcessTime(jobs, temp_machine_id, job_id, process_id-1);
-                }
-
+    for (const auto &job: jobList) {
+        const auto job_it = job_name_map.find(job.substr(0, job.find('-')));
+        if (job_it == job_name_map.end()) {
+            continue;
+        }
+        const Job &jobItem = *job_it->second;
+        const int job_id = jobItem.get_job_id();
+        const int jobProcessCount = jobItem.get_process_count();
+        for (int i = 0; i < jobProcessCount - 1; ++i) {
+            const auto current_it = process_route_map.find(BuildProcessKey(job_id, i));
+            const auto next_it = process_route_map.find(BuildProcessKey(job_id, i + 1));
+            if (current_it == process_route_map.end() || next_it == process_route_map.end()) {
+                continue;
             }
+            const int machine_id = current_it->second.machine_id;
+            const auto process_time_it = process_time_map.find(BuildProcessTimeKey(job_id, i, machine_id));
+            graph[current_it->second.index][next_it->second.index] =
+                process_time_it == process_time_map.end() ? 0 : process_time_it->second;
         }
     }
     if (flag) {
         schedule.set_graph(graph);
         schedule.set_processList(processList);
         CalculateTotalTime(schedule);
+        CalculateTotalFailureRate(schedule, machines);
     }
     return graph;
 }
 
+int CalculateTotalFailureRate(Schedule &schedule, const std::vector<Machine> &machines){
+    double total_failure_rate = 0.0;
+    const std::vector<Schedule_item> schedule_items = schedule.get_schedule_items();
+    for (int i = 0; i < schedule_items.size(); i++) {
+        const int machine_id = schedule_items[i].machine_id;
+        for (const auto &machine : machines) {
+            if (machine.get_machine_id() == machine_id) {
+                total_failure_rate += machine.get_failure_rate() * schedule_items[i].process_count;
+                break;
+            }
+        }
+    }
+    schedule.set_total_failure_rate(total_failure_rate);
+    return total_failure_rate;
+}
+
 int CalculateTotalTime(Schedule &schedule) {
-    int ans = 0;
-    const std::vector<std::vector<int>> graph = schedule.get_graph();
+    const std::vector<std::vector<int>> &graph = schedule.get_graph();
     const int processCount = graph.size();
     std::vector<int> inDegree(processCount, 0);  // 记录每个节点的入度
-    for (int i = 0; i<processCount; i++) {
-        for (int j = 0; j<processCount; j++) {
+    for (int i = 0; i < processCount; ++i) {
+        for (int j = 0; j < processCount; ++j) {
             if (graph[i][j] != -1) {
                 inDegree[j]++;
             }
         }
     }
     // 获取拓扑排序的列表
-    std::vector<int> toPoSort;
+    std::vector<int> startTime(processCount, 0);
+    int visited_count = 0;
     std::queue<int> zeroInDegreeQueue;
-    for (int i = 0; i<processCount; i++) {
+    for (int i = 0; i < processCount; ++i) {
         if (inDegree[i] == 0) {
             zeroInDegreeQueue.push(i);
         }
     }
     while (!zeroInDegreeQueue.empty()) {
-        int temp = zeroInDegreeQueue.front();
+        const int temp = zeroInDegreeQueue.front();
         zeroInDegreeQueue.pop();
-        toPoSort.push_back(temp);
-        for (int i = 0; i<processCount; i++) {
+        ++visited_count;
+        for (int i = 0; i < processCount; ++i) {
             if (graph[temp][i] != -1) {
+                startTime[i] = std::max(startTime[i], startTime[temp] + graph[temp][i]);
                 inDegree[i]--;
                 if (inDegree[i] == 0) {
                     zeroInDegreeQueue.push(i);
@@ -297,20 +428,10 @@ int CalculateTotalTime(Schedule &schedule) {
     // std::cout << std::endl;
 
     // 检查是否存在环
-    if (toPoSort.size() != processCount) {
+    if (visited_count != processCount) {
         throw std::runtime_error("calculate time: The graph contains a cycle and cannot be topologically sorted.");
     }
-
-    std::vector<int> startTime(processCount, 0);
-    for (int i =0 ;i<toPoSort.size(); i++) {
-        for (int j = 0; j<processCount; j++) {
-            if (graph[j][toPoSort[i]] != -1) {
-                startTime[toPoSort[i]] = std::max(startTime[toPoSort[i]], startTime[j] + graph[j][toPoSort[i]]);
-            }
-        }
-    }
-
-    ans = startTime[processCount-1];
+    const int ans = processCount == 0 ? 0 : startTime[processCount - 1];
     schedule.set_start_time(startTime);
     schedule.set_TotalTime(ans);
     return ans;
@@ -319,10 +440,10 @@ int CalculateTotalTime(Schedule &schedule) {
 // 设置停止标志，当搜索时间超过指定时间或搜索次数超过指定次数时，停止搜索
 bool CheckStopFlag(const int &search_time, const int &count, const int repeat_count, const int max_repeat_count) {
     const int now = time(nullptr);
-    if (now - search_time > 30000) {
+    if (now - search_time > 6000) {  // 30000
         return false;
     }
-    if (count > 1000) {
+    if (count > 1200) {
         return false;
     }
     if (repeat_count>max_repeat_count) {

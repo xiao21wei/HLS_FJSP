@@ -14,7 +14,7 @@ Machine::Machine() {
     idle_count = 0;
 }
 int Machine::get_machine_id() const {return machine_id;}
-std::string Machine::get_machine_name() {return machine_name;}
+const std::string &Machine::get_machine_name() const {return machine_name;}
 Machine_type Machine::get_machine_type() const {return machine_type;}
 int Machine::get_count() const {return count;}
 int Machine::get_idle_count() const {return idle_count;}
@@ -28,4 +28,6 @@ void Machine::set_process_count(const int process_count) {this->process_count = 
 void Machine::to_string() const {
     std::cout << "machine_id: " << machine_id << ", machine_name: " << machine_name << ", machine_type: " << machine_type << ", count: " << count << ", idle_count: " << idle_count << std::endl;
 }
+double Machine::get_failure_rate() const {return failure_rate;}
+void Machine::set_failure_rate(const double failure_rate) {this->failure_rate = failure_rate;}
 

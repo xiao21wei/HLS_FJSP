@@ -6,41 +6,114 @@
 
 #include <algorithm>
 #include <iostream>
-#include <map>
 #include <random>
 #include <set>
+#include <unordered_map>
+#include <unordered_set>
 
 #include "DataProc.h"
 #include "TabuSearch.h"
 #include <climits>
 
+using namespace std;
 
-Schedule RandomSearch(const Schedule &schedule, const std::vector<Job> &jobs, const std::vector<Machine> &machines, const std::vector<std::string> &jobList, const double strategy_param, const int repeat_count, const int max_repeat_count, const int max_iter_count, const int tabu_list_length, const int population_size) {
+namespace {
+
+using JobNameMap = std::unordered_map<std::string, const Job *>;
+
+JobNameMap BuildJobNameMap(const std::vector<Job> &jobs) {
+    JobNameMap job_name_map;
+    job_name_map.reserve(jobs.size());
+    for (const auto &job : jobs) {
+        job_name_map[job.get_job_name()] = &job;
+    }
+    return job_name_map;
+}
+
+std::vector<const Job *> BuildOrderedJobsByJobList(const std::vector<std::string> &jobList, const JobNameMap &job_name_map) {
+    std::vector<const Job *> ordered_jobs;
+    ordered_jobs.reserve(jobList.size());
+    for (const auto &job_name : jobList) {
+        const auto job_it = job_name_map.find(job_name);
+        ordered_jobs.push_back(job_it == job_name_map.end() ? nullptr : job_it->second);
+    }
+    return ordered_jobs;
+}
+
+std::unordered_map<long long, int> BuildScheduleMachineMap(const Schedule &schedule) {
+    std::unordered_map<long long, int> machine_map;
+    const auto &schedule_items = schedule.get_schedule_items();
+    for (int machine_index = 0; machine_index < schedule_items.size(); ++machine_index) {
+        const auto &item = schedule_items[machine_index];
+        for (const auto &process : item.schedule_process) {
+            const long long key =
+                (static_cast<long long>(process.job_id) << 32) ^
+                static_cast<unsigned int>(process.process_id);
+            machine_map[key] = item.machine_id;
+        }
+    }
+    return machine_map;
+}
+
+std::string BuildChromosomeKey(const std::vector<int> &machine_selection_code, const std::vector<int> &operation_sequencing_code) {
+    std::string key;
+    key.reserve((machine_selection_code.size() + operation_sequencing_code.size()) * 4 + 1);
+    for (const int value : machine_selection_code) {
+        key += std::to_string(value);
+        key.push_back(',');
+    }
+    key.push_back('|');
+    for (const int value : operation_sequencing_code) {
+        key += std::to_string(value);
+        key.push_back(',');
+    }
+    return key;
+}
+
+std::mt19937 &GetSharedRng() {
+    static thread_local std::mt19937 rng(std::random_device{}());
+    return rng;
+}
+
+}  // namespace
+
+
+Schedule RandomSearch(const Schedule &schedule, const std::vector<Job> &jobs, std::vector<Machine> &machines, const std::vector<std::string> &jobList, const double strategy_param, const int repeat_count, const int max_repeat_count, const int max_iter_count, const int tabu_list_length, const int population_size) {
     // ReSharper disable once CppTooWideScope
     std::vector<Schedule> scheduleList;
     Schedule best_schedule = schedule;
     const double random_num = static_cast<double>(std::rand()) / RAND_MAX;
+    // if (random_num < strategy_param) {
     if (repeat_count<max_repeat_count/2 || random_num < strategy_param) {
+        int time1 = time(nullptr);
         best_schedule = AggressiveSearch(schedule, jobs, machines, jobList, population_size, max_iter_count);
+        cout << "Genetic Algorithm time: " <<  time(nullptr) - time1 << "s" << endl;
     } else {
-        best_schedule = ConservativeSearch(best_schedule, jobs, jobList, tabu_list_length, max_iter_count);
+        int time1 = time(nullptr);
+        best_schedule = ConservativeSearch(best_schedule, jobs, jobList, tabu_list_length, max_iter_count, machines);
+        cout << "Tabu Search time: " <<  time(nullptr)  - time1 << "s" << endl;
     }
+    // int time1 = time(nullptr);
+    // best_schedule = AggressiveSearch(schedule, jobs, machines, jobList, population_size, max_iter_count);
+    // cout << "Genetic Algorithm time: " <<  time(nullptr) - time1 << "s" << endl;
+    // best_schedule = ConservativeSearch(best_schedule, jobs, jobList, tabu_list_length, max_iter_count, machines);
+    // cout << "Tabu Search time: " <<  time(nullptr)  - time1 << "s" << endl;
     return best_schedule;
 }
 
-Schedule ConservativeSearch(const Schedule &schedule, const std::vector<Job> &jobs, const std::vector<std::string> &jobList, int tabu_list_length, int max_iter_count) {
+Schedule ConservativeSearch(const Schedule &schedule, const std::vector<Job> &jobs, const std::vector<std::string> &jobList, int tabu_list_length, int max_iter_count, std::vector<Machine> &machines) {
     Schedule res_schedule = schedule;
     // TODO: ConservativeSearch, 保守搜索，使用禁忌搜索算法，对调度方案进行调整，返回调整后的调度方案列表
-    res_schedule = TabuSearch(schedule, jobs, jobList, tabu_list_length, max_iter_count);
+    res_schedule = TabuSearch(schedule, jobs, jobList, tabu_list_length, max_iter_count, machines);
     return res_schedule;
 }
 
-Schedule AggressiveSearch(const Schedule &schedule, const std::vector<Job> &jobs, const std::vector<Machine> &machines, const std::vector<std::string> &jobList, int population_size, const int max_iter_count) {
+Schedule AggressiveSearch(const Schedule &schedule, const std::vector<Job> &jobs, std::vector<Machine> &machines, const std::vector<std::string> &jobList, int population_size, const int max_iter_count) {
     // TODO: AggressiveSearch, 激进搜索，使用遗传算法对调度方案进行调整，返回调整后的调度方案
-    double cross_rate = 0.8;
-    double variation_rate = 0.3;
-    double cross_machine_rate = 0.5;
-    double variation_machine_rate = 0.95;
+    double cross_rate = 0.8;  // 交叉概率
+    double variation_rate = 0.15;  // 变异概率
+    double cross_machine_rate = 0.5;  // 机器选择编码交叉概率
+    double variation_machine_rate = 0.5;  // 机器选择编码变异概率
 
     int optimal_fitness = INT_MAX;
     std::vector<int> optimal_machine_selection_code;
@@ -53,12 +126,16 @@ Schedule AggressiveSearch(const Schedule &schedule, const std::vector<Job> &jobs
     std::vector<int> temp_machine1, temp_machine2;
     std::vector<int> temp_operation1, temp_operation2;
     std::vector<int> fitness_list;
+    std::unordered_map<std::string, int> fitness_cache;
 
     EncodeSchedule(schedule, jobs, jobList, optimal_machine_selection_code, optimal_operation_sequencing_code);
     optimal_fitness = schedule.get_TotalTime();
+    fitness_cache.reserve(std::max(16, population_size * max_iter_count / 2));
 
     // 种群初始化
     GlobalInitializePopulation(jobs, machines, jobList, population_size*0.6, optimal_operation_sequencing_code, temp_population_machine_selection_code, temp_population_operation_sequencing_code);
+    population_machine_selection_code.reserve(population_size);
+    population_operation_sequencing_code.reserve(population_size);
     population_machine_selection_code.insert(population_machine_selection_code.end(), temp_population_machine_selection_code.begin(), temp_population_machine_selection_code.end());
     population_operation_sequencing_code.insert(population_operation_sequencing_code.end(), temp_population_operation_sequencing_code.begin(), temp_population_operation_sequencing_code.end());
     LocalInitializePopulation(jobs, machines, jobList, population_size*0.2, optimal_operation_sequencing_code, temp_population_machine_selection_code, temp_population_operation_sequencing_code);
@@ -72,11 +149,26 @@ Schedule AggressiveSearch(const Schedule &schedule, const std::vector<Job> &jobs
     int population_count = population_machine_selection_code.size();
     std::vector<std::vector<int>> after_machine_selection_code;  // 种群的机器选择编码
     std::vector<std::vector<int>> after_operation_sequencing_code;  // 种群的工序排序编码
+    std::vector<int> population_fitness(population_count, INT_MAX);
+    for (int i = 0; i < population_count; ++i) {
+        population_fitness[i] = CalculateFitness(
+            population_machine_selection_code[i],
+            population_operation_sequencing_code[i],
+            jobs,
+            jobList,
+            schedule,
+            machines,
+            fitness_cache
+        );
+    }
     for (int k = 0; k < max_iter_count;k++) {
         for (int i =0 ;i<population_count;i++) {
             after_machine_selection_code.clear();
             after_operation_sequencing_code.clear();
             fitness_list.clear();
+            after_machine_selection_code.reserve(5);
+            after_operation_sequencing_code.reserve(5);
+            fitness_list.reserve(5);
             random_num = static_cast<double>(std::rand()) / RAND_MAX;
             if (random_num < cross_rate) {
                 int parent1 = std::rand() % population_machine_selection_code.size();
@@ -118,7 +210,15 @@ Schedule AggressiveSearch(const Schedule &schedule, const std::vector<Job> &jobs
             }
             if (after_machine_selection_code.size()!=0) {
                 for (int j =0;j<after_machine_selection_code.size();j++) {
-                    fitness_list.push_back(CalculateFitness(after_machine_selection_code[j], after_operation_sequencing_code[j], jobs, jobList, schedule));
+                    fitness_list.push_back(CalculateFitness(
+                        after_machine_selection_code[j],
+                        after_operation_sequencing_code[j],
+                        jobs,
+                        jobList,
+                        schedule,
+                        machines,
+                        fitness_cache
+                    ));
                 }
                 int min_fitness_index = 0;
                 int min_fitness = fitness_list[0];
@@ -130,36 +230,44 @@ Schedule AggressiveSearch(const Schedule &schedule, const std::vector<Job> &jobs
                 }
                 population_machine_selection_code[i] = after_machine_selection_code[min_fitness_index];
                 population_operation_sequencing_code[i] = after_operation_sequencing_code[min_fitness_index];
+                population_fitness[i] = min_fitness;
             }
         }
         // std::cout << "finished " << k << "th iteration" << std::endl;
     }
 
     for (int i =0 ;i<population_machine_selection_code.size();i++) {
-        if (fitness_list[i] < optimal_fitness) {
-            optimal_fitness = fitness_list[i];
+        if (population_fitness[i] < optimal_fitness) {
+            optimal_fitness = population_fitness[i];
             optimal_machine_selection_code = population_machine_selection_code[i];
             optimal_operation_sequencing_code = population_operation_sequencing_code[i];
         }
     }
-    return DecodeSchedule(optimal_machine_selection_code, optimal_operation_sequencing_code, jobs, jobList, schedule);
+    return DecodeSchedule(optimal_machine_selection_code, optimal_operation_sequencing_code, jobs, jobList, schedule, machines);
 }
 
 // 将调度方案编码为机器选择编码和工序排序编码
 void EncodeSchedule(const Schedule &schedule, const std::vector<Job> &jobs, const std::vector<std::string> &jobList, std::vector<int> &machine_selection_code, std::vector<int> &operation_sequencing_code) {
-    for (std::string jobName: jobList) {
-        // 获取当前工件的信息
-        Job job;
-        for (Job jobItem: jobs) {
-            if (jobItem.get_job_name() == jobName) {
-                job = jobItem;
-                break;
-            }
+    machine_selection_code.clear();
+    operation_sequencing_code.clear();
+    machine_selection_code.reserve(schedule.get_processList().size());
+    operation_sequencing_code.reserve(schedule.get_processList().size());
+    const auto job_name_map = BuildJobNameMap(jobs);
+    const auto ordered_jobs = BuildOrderedJobsByJobList(jobList, job_name_map);
+    const auto schedule_machine_map = BuildScheduleMachineMap(schedule);
+    for (const Job *job_ptr : ordered_jobs) {
+        if (job_ptr == nullptr) {
+            continue;
         }
+        const Job &job = *job_ptr;
         // 根据工件的工序信息，生成编码
-        for (auto job_process: job.get_job_process()) {
+        for (const auto &job_process: job.get_job_process()) {
             //获取当前工序所在的机器的编号
-            int temp_machine_id = GetMachineIdByJobIdAndProcessId(schedule ,job.get_job_id(), job_process.process_item[0].process_id);
+            const long long key =
+                (static_cast<long long>(job.get_job_id()) << 32) ^
+                static_cast<unsigned int>(job_process.process_item[0].process_id);
+            const auto machine_it = schedule_machine_map.find(key);
+            const int temp_machine_id = machine_it == schedule_machine_map.end() ? 0 : machine_it->second;
             for (int i =0;i<job_process.machine_count;i++) {
                 if (job_process.process_item[i].machine_id == temp_machine_id) {
                     machine_selection_code.push_back(i);
@@ -175,27 +283,24 @@ void EncodeSchedule(const Schedule &schedule, const std::vector<Job> &jobs, cons
 }
 
 // 将机器选择编码和工序排序编码解码为调度方案
-Schedule DecodeSchedule(const std::vector<int> &machine_selection_code, const std::vector<int> &operation_sequencing_code, const std::vector<Job> &jobs, const std::vector<std::string> &jobList, const Schedule &schedule) {
+Schedule DecodeSchedule(const std::vector<int> &machine_selection_code, const std::vector<int> &operation_sequencing_code, const std::vector<Job> &jobs, const std::vector<std::string> &jobList, const Schedule &schedule, std::vector<Machine> &machines) {
     std::vector<std::vector<int>> machine_matrix;
-    std::vector<int> temp_machine_selection_code = machine_selection_code;
-    std::map<int, int> now_process_id;
+    machine_matrix.reserve(jobs.size());
+    std::vector<int> now_process_id(jobs.size(), 0);
     for (int i = 0; i<jobs.size();i++) {
         machine_matrix.push_back(std::vector<int>(jobs[i].get_process_count(), -1));
-        now_process_id[i] = 0;
     }
-    for (std::string jobName: jobList) {
-        // 获取当前工件的信息
-        Job job;
-        for (Job jobItem: jobs) {
-            if (jobItem.get_job_name() == jobName) {
-                job = jobItem;
-                break;
-            }
+    const auto job_name_map = BuildJobNameMap(jobs);
+    const auto ordered_jobs = BuildOrderedJobsByJobList(jobList, job_name_map);
+    size_t machine_code_index = 0;
+    for (const Job *job_ptr : ordered_jobs) {
+        if (job_ptr == nullptr) {
+            continue;
         }
-        for (auto job_process: job.get_job_process()) {
+        const Job &job = *job_ptr;
+        for (const auto &job_process: job.get_job_process()) {
             const int temp_process_id = job_process.process_item[0].process_id;
-            const int machine_selected = temp_machine_selection_code[0];
-            temp_machine_selection_code.erase(temp_machine_selection_code.begin());  // 删除已经使用的机器选择编码，即删除第一个元素
+            const int machine_selected = machine_selection_code[machine_code_index++];
             machine_matrix[job.get_job_id()][temp_process_id] = job_process.process_item[machine_selected].machine_id;
         }
     }
@@ -219,6 +324,7 @@ Schedule DecodeSchedule(const std::vector<int> &machine_selection_code, const st
     res_schedule.set_schedule_id(schedule.get_schedule_id()+1);
     res_schedule.set_machine_count(schedule.get_machine_count());
     std::vector<Schedule_item> temp_schedule_items;
+    temp_schedule_items.reserve(schedule.get_machine_count());
     for (int i = 0; i<schedule.get_machine_count(); i++) {
         Schedule_item temp_schedule_item;
         temp_schedule_item.machine_id = i;
@@ -235,7 +341,7 @@ Schedule DecodeSchedule(const std::vector<int> &machine_selection_code, const st
         now_process_id[temp_job_id]++;
     }
     res_schedule.set_schedule_items(temp_schedule_items);
-    std::vector<std::vector<int>> graph = ScheduleItemsToGraph(res_schedule, temp_schedule_items, jobs, jobList, true);
+    std::vector<std::vector<int>> graph = ScheduleItemsToGraph(res_schedule, temp_schedule_items, jobs, jobList, true, machines);
     return res_schedule;
 }
 
@@ -258,24 +364,35 @@ void GlobalInitializePopulation(const std::vector<Job> &jobs, const std::vector<
 
     population_machine_selection_code.clear();
     population_operation_sequencing_code.clear();
-    std::map<std::string, std::vector<int>> temp_machine_selection_code_map;
+    population_machine_selection_code.reserve(population_size);
+    population_operation_sequencing_code.reserve(population_size);
+    const auto job_name_map = BuildJobNameMap(jobs);
+    const auto ordered_jobs = BuildOrderedJobsByJobList(jobList, job_name_map);
+    std::unordered_map<std::string, std::vector<int>> temp_machine_selection_code_map;
+    temp_machine_selection_code_map.reserve(jobList.size());
+    auto &rng = GetSharedRng();
 
     for (int k=0;k<population_size;k++) {
         temp_machine_selection_code_map.clear();
         std::vector<int> temp_machine_selection_code;
+        temp_machine_selection_code.reserve(operation_sequencing_code.size());
         auto machine_time = std::vector<int>(machines.size(), 0);
-        std::vector<std::string> temp_jobList = jobList;
-        int temp_job_id = 0;
-        while (temp_jobList.size()!=0) {
-            temp_job_id = std::rand() % temp_jobList.size();  // 随机选择一个工件
-            Job temp_job;
-            for (Job jobItem: jobs) {
-                if (jobItem.get_job_name() == temp_jobList[temp_job_id]) {
-                    temp_job = jobItem;
-                    break;
-                }
+        std::vector<int> remaining_indices(ordered_jobs.size());
+        for (int i = 0; i < remaining_indices.size(); ++i) {
+            remaining_indices[i] = i;
+        }
+        while (!remaining_indices.empty()) {
+            const int picked_position = std::rand() % remaining_indices.size();
+            const int picked_index = remaining_indices[picked_position];
+            const Job *job_ptr = ordered_jobs[picked_index];
+            if (job_ptr == nullptr) {
+                remaining_indices[picked_position] = remaining_indices.back();
+                remaining_indices.pop_back();
+                continue;
             }
-            for (const Job_process job_process: temp_job.get_job_process()) {
+            const Job &temp_job = *job_ptr;
+            const std::string &picked_job_name = jobList[picked_index];
+            for (const Job_process &job_process: temp_job.get_job_process()) {
                 auto operation_time = std::vector<int>(job_process.machine_count, 0);
                 for (int i = 0; i < job_process.machine_count; i++) {
                     operation_time[i] = job_process.process_item[i].process_time + machine_time[job_process.process_item[i].machine_id];
@@ -289,23 +406,23 @@ void GlobalInitializePopulation(const std::vector<Job> &jobs, const std::vector<
                     }
                 }
                 machine_time[job_process.process_item[min_machine].machine_id] = min_time;
-                if (temp_machine_selection_code_map.find(temp_jobList[temp_job_id]) == temp_machine_selection_code_map.end()) {
-                    temp_machine_selection_code_map[temp_jobList[temp_job_id]] = std::vector<int>();
+                if (temp_machine_selection_code_map.find(picked_job_name) == temp_machine_selection_code_map.end()) {
+                    temp_machine_selection_code_map[picked_job_name] = std::vector<int>();
                 }
-                temp_machine_selection_code_map[temp_jobList[temp_job_id]].push_back(min_machine);
+                temp_machine_selection_code_map[picked_job_name].push_back(min_machine);
             }
-            temp_jobList.erase(temp_jobList.begin() + temp_job_id);  // 删除已经使用的工件
+            remaining_indices[picked_position] = remaining_indices.back();
+            remaining_indices.pop_back();
         }
         std::vector<int> temp_operation_sequencing_code = operation_sequencing_code;
-        std::random_device rd;
-        std::mt19937 gen(rd());
-        std::shuffle(temp_operation_sequencing_code.begin(), temp_operation_sequencing_code.end(), gen);
+        std::shuffle(temp_operation_sequencing_code.begin(), temp_operation_sequencing_code.end(), rng);
 
         for (int i =0; i<jobList.size();i++) {
-            std::string temp_job_name = jobList[i];
-            if (temp_machine_selection_code_map.find(temp_job_name) != temp_machine_selection_code_map.end()) {
-                for (int j =0;j<temp_machine_selection_code_map[temp_job_name].size();j++) {
-                    temp_machine_selection_code.push_back(temp_machine_selection_code_map[temp_job_name][j]);
+            const std::string &temp_job_name = jobList[i];
+            const auto map_it = temp_machine_selection_code_map.find(temp_job_name);
+            if (map_it != temp_machine_selection_code_map.end()) {
+                for (int j =0;j<map_it->second.size();j++) {
+                    temp_machine_selection_code.push_back(map_it->second[j]);
                 }
             }
         }
@@ -319,21 +436,22 @@ void LocalInitializePopulation(const std::vector<Job> &jobs, const std::vector<M
     std::vector<std::vector<int>> &population_machine_selection_code, std::vector<std::vector<int>> &population_operation_sequencing_code) {
     population_machine_selection_code.clear();
     population_operation_sequencing_code.clear();
+    population_machine_selection_code.reserve(population_size);
+    population_operation_sequencing_code.reserve(population_size);
+    const auto job_name_map = BuildJobNameMap(jobs);
+    const auto ordered_jobs = BuildOrderedJobsByJobList(jobList, job_name_map);
+    auto &rng = GetSharedRng();
 
     for (int k = 0; k < population_size; k++) {
         std::vector<int> temp_machine_selection_code;
+        temp_machine_selection_code.reserve(operation_sequencing_code.size());
         auto machine_time = std::vector<int>(machines.size(), 0);
-        std::vector<std::string> temp_jobList = jobList;
-        int temp_job_id = 0;
-        while (temp_jobList.size() != 0) {
-            Job temp_job;
-            for (Job jobItem: jobs) {
-                if (jobItem.get_job_name() == temp_jobList[0]) {
-                    temp_job = jobItem;
-                    break;
-                }
+        for (const Job *job_ptr : ordered_jobs) {
+            if (job_ptr == nullptr) {
+                continue;
             }
-            for (const Job_process job_process: temp_job.get_job_process()) {
+            const Job &temp_job = *job_ptr;
+            for (const Job_process &job_process: temp_job.get_job_process()) {
                 auto operation_time = std::vector<int>(job_process.machine_count, 0);
                 for (int i = 0; i < job_process.machine_count; i++) {
                     operation_time[i] = job_process.process_item[i].process_time + machine_time[job_process.process_item[i].machine_id];
@@ -350,11 +468,8 @@ void LocalInitializePopulation(const std::vector<Job> &jobs, const std::vector<M
                 temp_machine_selection_code.push_back(min_machine);
             }
             machine_time = std::vector<int>(machines.size(), 0);  // 重置机器时间
-            temp_jobList.erase(temp_jobList.begin() + temp_job_id);  // 删除已经使用的工件
         }
         std::vector<int> temp_operation_sequencing_code = operation_sequencing_code;
-        std::random_device rd;
-        std::default_random_engine rng(rd());
         std::shuffle(temp_operation_sequencing_code.begin(), temp_operation_sequencing_code.end(), rng);
 
         population_machine_selection_code.push_back(temp_machine_selection_code);
@@ -367,26 +482,27 @@ void RandomInitializePopulation(const std::vector<Job> &jobs, const std::vector<
     std::vector<std::vector<int>> &population_machine_selection_code, std::vector<std::vector<int>> &population_operation_sequencing_code) {
     population_machine_selection_code.clear();
     population_operation_sequencing_code.clear();
+    population_machine_selection_code.reserve(population_size);
+    population_operation_sequencing_code.reserve(population_size);
+    const auto job_name_map = BuildJobNameMap(jobs);
+    const auto ordered_jobs = BuildOrderedJobsByJobList(jobList, job_name_map);
+    auto &rng = GetSharedRng();
 
     for (int k = 0; k < population_size; k++) {
         std::vector<int> temp_machine_selection_code;
-        for (std::string jobName: jobList) {
-            Job job;
-            for (Job jobItem: jobs) {
-                if (jobItem.get_job_name() == jobName) {
-                    job = jobItem;
-                    break;
-                }
+        temp_machine_selection_code.reserve(operation_sequencing_code.size());
+        for (const Job *job_ptr : ordered_jobs) {
+            if (job_ptr == nullptr) {
+                continue;
             }
-            for (const auto job_process: job.get_job_process()) {
+            const Job &job = *job_ptr;
+            for (const auto &job_process: job.get_job_process()) {
                 const int temp_machine_id = std::rand() % job_process.machine_count;
                 temp_machine_selection_code.push_back(temp_machine_id);
             }
         }
         std::vector<int> temp_operation_sequencing_code = operation_sequencing_code;
-        std::random_device rd;
-        std::mt19937 gen(rd());
-        std::shuffle(temp_operation_sequencing_code.begin(), temp_operation_sequencing_code.end(), gen);
+        std::shuffle(temp_operation_sequencing_code.begin(), temp_operation_sequencing_code.end(), rng);
 
         population_machine_selection_code.push_back(temp_machine_selection_code);
         population_operation_sequencing_code.push_back(temp_operation_sequencing_code);
@@ -400,16 +516,18 @@ void MachineCross(const std::vector<int> &parent1, const std::vector<int> &paren
     child2.clear();
     const int parent_count = parent1.size();
     const int r = std::rand() % parent_count;
-    std::vector<int> cross_point;  // 交叉点,生成r个互不相等的随机数
+    child1.reserve(parent_count);
+    child2.reserve(parent_count);
+    std::vector<char> selected(parent_count, 0);
     for (int i = 0; i < r; i++) {
         int temp = std::rand() % parent_count;
-        while (std::find(cross_point.begin(), cross_point.end(), temp) != cross_point.end()) {
+        while (selected[temp]) {
             temp = std::rand() % parent_count;
         }
-        cross_point.push_back(temp);
+        selected[temp] = 1;
     }
     for (int i = 0; i < parent_count; i++) {
-        if (std::find(cross_point.begin(), cross_point.end(), i) != cross_point.end()) {
+        if (selected[i]) {
             child1.push_back(parent1[i]);
             child2.push_back(parent2[i]);
         }
@@ -424,18 +542,19 @@ void OperationCross(const std::vector<int> &parent1, const std::vector<int> &par
     const int parent_count = parent1.size();
     child1.clear();
     child2.clear();
+    child1.reserve(parent_count);
+    child2.reserve(parent_count);
     std::vector<int> job_id_list;
+    job_id_list.reserve(parent_count);
+    std::unordered_set<int> seen_jobs;
+    seen_jobs.reserve(parent_count);
     for (int i = 0; i < parent_count; i++) {
-        if (job_id_list.size() == 0) {
+        if (seen_jobs.insert(parent1[i]).second) {
             job_id_list.push_back(parent1[i]);
         }
-        else {
-            if (std::find(job_id_list.begin(), job_id_list.end(), parent1[i]) == job_id_list.end()) {
-                job_id_list.push_back(parent1[i]);
-            }
-        }
     }
-    std::set<int> job_set1;
+    std::unordered_set<int> job_set1;
+    job_set1.reserve(job_id_list.size());
     int random_num = 0;
     for (int i = 0; i < job_id_list.size(); i++) {
         random_num = std::rand() % 2;
@@ -479,26 +598,25 @@ void MachineVariation(const std::vector<int> &parent, const std::vector<Job> &jo
     child = parent;
     const int parent_count = parent.size();
     const int r = std::rand() % parent_count;
-    std::vector<int> variation_point;  // 变异点,生成r个互不相等的随机数
+    std::vector<char> selected(parent_count, 0);  // 变异点标记
     for (int i = 0; i < r; i++) {
         int temp = std::rand() % parent_count;
-        while (std::find(variation_point.begin(), variation_point.end(), temp) != variation_point.end()) {
+        while (selected[temp]) {
             temp = std::rand() % parent_count;
         }
-        variation_point.push_back(temp);
+        selected[temp] = 1;
     }
     int now_index = -1;
-    for (std::string jobName: jobList) {
-        Job job;
-        for (Job jobItem: jobs) {
-            if (jobItem.get_job_name() == jobName) {
-                job = jobItem;
-                break;
-            }
+    const auto job_name_map = BuildJobNameMap(jobs);
+    const auto ordered_jobs = BuildOrderedJobsByJobList(jobList, job_name_map);
+    for (const Job *job_ptr : ordered_jobs) {
+        if (job_ptr == nullptr) {
+            continue;
         }
-        for (const auto job_process: job.get_job_process()) {
+        const Job &job = *job_ptr;
+        for (const auto &job_process: job.get_job_process()) {
             now_index++;
-            if (std::find(variation_point.begin(), variation_point.end(), now_index) != variation_point.end()) {
+            if (selected[now_index]) {
                 int min_machine = 0;
                 int min_time = job_process.process_item[0].process_time;
                 for (int i = 1; i < job_process.machine_count; i++) {
@@ -515,13 +633,19 @@ void MachineVariation(const std::vector<int> &parent, const std::vector<Job> &jo
 
 void OperationVariation(const std::vector<int> &parent, std::vector<int> &child) {
     child = parent;
-    std::random_device rd;
-    std::default_random_engine rng(rd());
+    auto &rng = GetSharedRng();
     std::shuffle(child.begin(), child.end(), rng);
 }
 
-int CalculateFitness(const std::vector<int> &machine_selection_code, const std::vector<int> &operation_sequencing_code, const std::vector<Job> &jobs, const std::vector<std::string> &jobList, const Schedule &schedule0) {
-    Schedule schedule = DecodeSchedule(machine_selection_code, operation_sequencing_code, jobs, jobList, schedule0);
-    return CalculateTotalTime(schedule);
+int CalculateFitness(const std::vector<int> &machine_selection_code, const std::vector<int> &operation_sequencing_code, const std::vector<Job> &jobs, const std::vector<std::string> &jobList, const Schedule &schedule0, std::vector<Machine> &machines, std::unordered_map<std::string, int> &fitness_cache) {
+    const std::string cache_key = BuildChromosomeKey(machine_selection_code, operation_sequencing_code);
+    const auto cache_it = fitness_cache.find(cache_key);
+    if (cache_it != fitness_cache.end()) {
+        return cache_it->second;
+    }
+    Schedule schedule = DecodeSchedule(machine_selection_code, operation_sequencing_code, jobs, jobList, schedule0, machines);
+    const int fitness = CalculateTotalTime(schedule);
+    fitness_cache.emplace(cache_key, fitness);
+    return fitness;
 }
 

@@ -4,24 +4,26 @@
 
 #ifndef RANDOMSEARCH_H
 #define RANDOMSEARCH_H
+#include <unordered_map>
+
 #include "Job.h"
 #include "Machine.h"
 #include "Schedule.h"
 
 
 // 随机搜索
-Schedule RandomSearch(const Schedule &schedule, const std::vector<Job> &jobs, const std::vector<Machine> &machines, const std::vector<std::string> &jobList, double strategy_param, int repeat_count, int max_repeat_count, int max_iter_count, int tabu_list_length, int population_size);
+Schedule RandomSearch(const Schedule &schedule, const std::vector<Job> &jobs, std::vector<Machine> &machines, const std::vector<std::string> &jobList, double strategy_param, int repeat_count, int max_repeat_count, int max_iter_count, int tabu_list_length, int population_size);
 
 // 保守搜索
-Schedule ConservativeSearch(const Schedule &schedule, const std::vector<Job> &jobs, const std::vector<std::string> &jobList, int tabu_list_length, int max_iter_count);
+Schedule ConservativeSearch(const Schedule &schedule, const std::vector<Job> &jobs, const std::vector<std::string> &jobList, int tabu_list_length, int max_iter_count, std::vector<Machine> &machines);
 
 // 激进搜索
-Schedule AggressiveSearch(const Schedule &schedule, const std::vector<Job> &jobs, const std::vector<Machine> &machines, const std::vector<std::string> &jobList, int population_size, int max_iter_count);
+Schedule AggressiveSearch(const Schedule &schedule, const std::vector<Job> &jobs, std::vector<Machine> &machines, const std::vector<std::string> &jobList, int population_size, int max_iter_count);
 
 // 将调度方案编码为机器选择编码和工序排序编码
 void EncodeSchedule(const Schedule &schedule, const std::vector<Job> &jobs, const std::vector<std::string> &jobList, std::vector<int> &machine_selection_code, std::vector<int> &operation_sequencing_code);
 // 将机器选择编码和工序排序编码解码为调度方案
-Schedule DecodeSchedule(const std::vector<int> &machine_selection_code, const std::vector<int> &operation_sequencing_code, const std::vector<Job> &jobs, const std::vector<std::string> &jobList, const Schedule &schedule);
+Schedule DecodeSchedule(const std::vector<int> &machine_selection_code, const std::vector<int> &operation_sequencing_code, const std::vector<Job> &jobs, const std::vector<std::string> &jobList, const Schedule &schedule, std::vector<Machine> &machines);
 
 // 根据工序获取机器编号
 int GetMachineIdByJobIdAndProcessId(const Schedule &schedule, int job_id, int process_id);
@@ -51,5 +53,5 @@ void MachineVariation(const std::vector<int> &parent, const std::vector<Job> &jo
 void OperationVariation(const std::vector<int> &parent, std::vector<int> &child);
 
 // 计算适应度
-int CalculateFitness(const std::vector<int> &machine_selection_code, const std::vector<int> &operation_sequencing_code, const std::vector<Job> &jobs, const std::vector<std::string> &jobList, const Schedule &schedule0);
+int CalculateFitness(const std::vector<int> &machine_selection_code, const std::vector<int> &operation_sequencing_code, const std::vector<Job> &jobs, const std::vector<std::string> &jobList, const Schedule &schedule0, std::vector<Machine> &machines, std::unordered_map<std::string, int> &fitness_cache);
 #endif //RANDOMSEARCH_H

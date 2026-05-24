@@ -1,20 +1,48 @@
-./production_scheduling datasets/SmartLab_Challenge_2020/fjsp.hurink.vdata-la21.m10j15c8.txt >> ../test_save/la21.txt &
-./production_scheduling datasets/SmartLab_Challenge_2020/fjsp.hurink.vdata-la22.m10j15c8.txt >> ../test_save/la22.txt &
-./production_scheduling datasets/SmartLab_Challenge_2020/fjsp.hurink.vdata-la23.m10j15c8.txt >> ../test_save/la23.txt &
-./production_scheduling datasets/SmartLab_Challenge_2020/fjsp.hurink.vdata-la24.m10j15c8.txt >> ../test_save/la24.txt &
-./production_scheduling datasets/SmartLab_Challenge_2020/fjsp.hurink.vdata-la25.m10j15c9.txt >> ../test_save/la25.txt &
-./production_scheduling datasets/SmartLab_Challenge_2020/fjsp.hurink.vdata-la26.m10j20c9.txt >> ../test_save/la26.txt &
-./production_scheduling datasets/SmartLab_Challenge_2020/fjsp.hurink.vdata-la27.m10j20c9.txt >> ../test_save/la27.txt &
-./production_scheduling datasets/SmartLab_Challenge_2020/fjsp.hurink.vdata-la28.m10j20c9.txt >> ../test_save/la28.txt &
-./production_scheduling datasets/SmartLab_Challenge_2020/fjsp.hurink.vdata-la29.m10j20c9.txt >> ../test_save/la29.txt &
-./production_scheduling datasets/SmartLab_Challenge_2020/fjsp.hurink.vdata-la30.m10j20c9.txt >> ../test_save/la30.txt &
-./production_scheduling datasets/SmartLab_Challenge_2020/fjsp.hurink.vdata-la31.m10j30c9.txt >> ../test_save/la31.txt &
-./production_scheduling datasets/SmartLab_Challenge_2020/fjsp.hurink.vdata-la32.m10j30c9.txt >> ../test_save/la32.txt &
-./production_scheduling datasets/SmartLab_Challenge_2020/fjsp.hurink.vdata-la33.m10j30c8.txt >> ../test_save/la33.txt &
-./production_scheduling datasets/SmartLab_Challenge_2020/fjsp.hurink.vdata-la34.m10j30c9.txt >> ../test_save/la34.txt &
-./production_scheduling datasets/SmartLab_Challenge_2020/fjsp.hurink.vdata-la35.m10j30c9.txt >> ../test_save/la35.txt &
-./production_scheduling datasets/SmartLab_Challenge_2020/fjsp.hurink.vdata-la36.m15j15c12.txt >> ../test_save/la36.txt &
-./production_scheduling datasets/SmartLab_Challenge_2020/fjsp.hurink.vdata-la37.m15j15c12.txt >> ../test_save/la37.txt &
-./production_scheduling datasets/SmartLab_Challenge_2020/fjsp.hurink.vdata-la38.m15j15c12.txt >> ../test_save/la38.txt &
-./production_scheduling datasets/SmartLab_Challenge_2020/fjsp.hurink.vdata-la39.m15j15c11.txt >> ../test_save/la39.txt &
-./production_scheduling datasets/SmartLab_Challenge_2020/fjsp.hurink.vdata-la40.m15j15c11.txt >> ../test_save/la40.txt &
+#!/bin/bash
+
+
+INPUT_DIR="experiment/datasets1"
+OUTPUT_DIR="../test_save/drl1"
+
+INPUT_DIR1="/data/luopw/production_scheduling/build/datasets1"
+
+mkdir -p "$OUTPUT_DIR"
+
+# for file in "$INPUT_DIR1"/*; do
+#     filename=$(basename "$file")
+#     output_file="$OUTPUT_DIR/$filename"
+#     echo "Processing input: $file"
+#     echo "Saving output to: $output_file"
+#     ./production_scheduling "$INPUT_DIR1/$filename" 0.5 0.5 100 30 20 10 > "$output_file" &
+# done
+
+# for file in "$INPUT_DIR1"/*; do
+#     for i in {10..60..5}; do
+#         filename=$(basename "$file")
+#         output_file="$OUTPUT_DIR/${i}/$filename"
+#         mkdir -p "$OUTPUT_DIR/${i}"
+#         echo "Processing input: $file with tabu_list_length=$i"
+#         echo "Saving output to: $output_file"
+#         ./production_scheduling "$INPUT_DIR1/$filename" 30 20 "$i" 100 > "$output_file" &
+#     done
+# done
+# 0.5 0.5 100 30 20 25
+
+# for i in {6..10}; do
+#     for file in "$INPUT_DIR1"/*; do
+#         filename=$(basename "$file")
+#         mkdir -p "$OUTPUT_DIR/${i}"
+#         output_file="$OUTPUT_DIR/${i}/${filename}"
+#         echo "Saving output to: $output_file"
+#         ./production_scheduling "$INPUT_DIR1/$filename" 0.5 0.5 100 30 20 25 > "$output_file" &
+#     done
+# done
+
+for file in "$INPUT_DIR1"/*; do
+    filename=$(basename "$file")
+    mkdir -p "$OUTPUT_DIR/11"
+    output_file="$OUTPUT_DIR/11/${filename}"
+    echo "Saving output to: $output_file"
+    ./production_scheduling "$INPUT_DIR1/$filename" 0.5 0.5 100 30 20 25 > "$output_file" &
+done
+

@@ -18,11 +18,11 @@ Schedule::Schedule() {
 
 int Schedule::get_schedule_id() const {return schedule_id;}
 int Schedule::get_machine_count() const {return machine_count;}
-std::vector<Schedule_item> Schedule::get_schedule_items() const {return schedule_items;}
-std::vector<std::string> Schedule::get_processList() const {return processList;}
-std::vector<std::vector<int>> Schedule::get_graph() const {return graph;}
+const std::vector<Schedule_item> &Schedule::get_schedule_items() const {return schedule_items;}
+const std::vector<std::string> &Schedule::get_processList() const {return processList;}
+const std::vector<std::vector<int>> &Schedule::get_graph() const {return graph;}
 int Schedule::get_TotalTime() const {return TotalTime;}
-std::vector<int> Schedule::get_start_time() const {return start_time;}
+const std::vector<int> &Schedule::get_start_time() const {return start_time;}
 void Schedule::set_schedule_id(const int schedule_id) {this->schedule_id = schedule_id;}
 void Schedule::set_machine_count(const int machine_count) {this->machine_count = machine_count;}
 void Schedule::set_schedule_items(const std::vector<Schedule_item> &schedule_items) {this->schedule_items = schedule_items;}
@@ -69,9 +69,8 @@ void Schedule::ToMapCode() const {
 
 std::vector<std::string> Schedule::GetKeyProcess() const {
     std::vector<std::string> key_process;
-    const std::vector<std::vector<int>> graph = this->get_graph();
-    std::vector<std::string> processList = this->get_processList();
-    std::vector<Schedule_item> schedule_items = this->get_schedule_items();
+    const std::vector<std::vector<int>> &graph = this->get_graph();
+    const std::vector<std::string> &processList = this->get_processList();
 
     // 获取关键路径
     const int processCount = graph.size();
@@ -131,4 +130,10 @@ std::vector<std::string> Schedule::GetKeyProcess() const {
         }
     }
     return key_process;
+}
+
+double Schedule::get_total_failure_rate() const {return total_failure_rate;}
+
+void Schedule::set_total_failure_rate(const double total_failure_rate) {
+    this->total_failure_rate = total_failure_rate;
 }

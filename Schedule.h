@@ -27,16 +27,17 @@ class Schedule {
     std::vector<std::vector<int>> graph; // graph,邻接矩阵
     int TotalTime; // process time,加工时间
     std::vector<int> start_time;  // start time,开始时间
+    double total_failure_rate = 0;  // total failure rate,总故障率
 
 public:
     Schedule();
     int get_schedule_id() const;
     int get_machine_count() const;
-    std::vector<Schedule_item> get_schedule_items() const;
-    std::vector<std::string> get_processList() const;
-    std::vector<std::vector<int>> get_graph() const;
+    const std::vector<Schedule_item> &get_schedule_items() const;
+    const std::vector<std::string> &get_processList() const;
+    const std::vector<std::vector<int>> &get_graph() const;
     int get_TotalTime() const;
-    std::vector<int> get_start_time() const;
+    const std::vector<int> &get_start_time() const;
     void set_schedule_id(int schedule_id);
     void set_machine_count(int machine_count);
     void set_schedule_items(const std::vector<Schedule_item> &schedule_items);
@@ -49,6 +50,9 @@ public:
     void AddProcess(int machine_id, int job_id, int process_id);
     void ToMapCode() const;
     std::vector<std::string> GetKeyProcess() const;
+
+    double get_total_failure_rate() const;
+    void set_total_failure_rate(double total_failure_rate);
 };
 
 

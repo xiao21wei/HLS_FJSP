@@ -21,21 +21,24 @@ class Machine {
     int count = 0;  // machine count,机器数量
     int idle_count = 0;  // idle machine count,空闲机器数量
     int process_count = 0;  // process count,工序数量
+    double failure_rate = 0;  // failure rate,故障率
 
 public:
     Machine();
     int get_machine_id() const;
-    std::string get_machine_name();
+    const std::string &get_machine_name() const;
     Machine_type get_machine_type() const;
     int get_count() const;
     int get_idle_count() const;
     int get_process_count() const;
+    double get_failure_rate() const;
     void set_machine_id(int machine_id);
     void set_machine_name(const std::string &machine_name);
     void set_machine_type(Machine_type machine_type);
     void set_count(int count);
     void set_idle_count(int idle_count);
     void set_process_count(int process_count);
+    void set_failure_rate(double failure_rate);
     void to_string() const;
 };
 
